@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sobel 엣지 검출</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#6e6e73; --bg:#f5f5f7; --card:#fff; --accent:#0071e3; --err:#d70015; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+         background:var(--bg); color:var(--fg); padding:2rem 1rem; }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { margin: 0 0 .25rem; font-size: 1.6rem; }
+  p.sub { margin: 0 0 1.5rem; color: var(--muted); }
+  form { background:var(--card); padding:1.25rem; border-radius:12px; display:flex; gap:.75rem;
+         flex-wrap:wrap; align-items:center; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  button, a.btn { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:.6rem 1.1rem;
+         font-size:1rem; cursor:pointer; text-decoration:none; display:inline-block; }
+  button:disabled { opacity:.5; cursor:default; }
+  #status { margin:1rem 0; min-height:1.4em; }
+  #status.error { color: var(--err); }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:1rem; }
+  figure { margin:0; background:var(--card); border-radius:12px; padding:1rem;
+           box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  figcaption { font-weight:600; margin-bottom:.5rem; display:flex; justify-content:space-between; align-items:center; }
+  figure img { width:100%; height:auto; display:block; border-radius:6px; background:#eee; }
+  .hint { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sobel 엣지 검출</h1>
+  <p class="sub">이미지를 업로드하면 Sobel 필터로 윤곽선을 추출합니다.</p>
+
+  <form id="form" action="/upload" method="post" enctype="multipart/form-data">
+    <input id="file" type="file" name="file" accept="image/*" required>
+    <button id="submit" type="submit">엣지 검출</button>
+    <span class="hint">지원 형식: {{ allowed }} · 최대 {{ max_mb }}MB</span>
+  </form>
+
+  <div id="status" role="status"></div>
+
+  <div class="grid">
+    <figure id="origBox" hidden>
+      <figcaption>원본</figcaption>
+      <img id="orig" alt="원본 이미지">
+    </figure>
+    <figure id="resultBox" hidden>
+      <figcaption>결과 <a id="download" class="btn" download>다운로드</a></figcaption>
+      <img id="result" alt="엣지 검출 결과">
+    </figure>
+  </div>
+</main>
+
+<script>
+(() => {
+  const MAX_BYTES = {{ max_mb }} * 1024 * 1024;
+  const form = document.getElementById('form');
+  const fileInput = document.getElementById('file');
+  const submitBtn = document.getElementById('submit');
+  const statusEl = document.getElementById('status');
+  const origBox = document.getElementById('origBox');
+  const resultBox = document.getElementById('resultBox');
+  const orig = document.getElementById('orig');
+  const result = document.getElementById('result');
+  const download = document.getElementById('download');
+  let origUrl = null, resultUrl = null;
+
+  function setStatus(msg, isError) {
+    statusEl.textContent = msg;
+    statusEl.className = isError ? 'error' : '';
+  }
+
+  function filenameFromDisposition(header, fallback) {
+    if (!header) return fallback;
+    const star = /filename\*=UTF-8''([^;]+)/i.exec(header);
+    if (star) { try { return decodeURIComponent(star[1]); } catch (e) {} }
+    const plain = /filename="?([^";]+)"?/i.exec(header);
+    return plain ? plain[1] : fallback;
+  }
+
+  fileInput.addEventListener('change', () => {
+    resultBox.hidden = true;
+    setStatus('');
+    const f = fileInput.files[0];
+    if (origUrl) URL.revokeObjectURL(origUrl);
+    if (!f) { origBox.hidden = true; return; }
+    origUrl = URL.createObjectURL(f);
+    orig.src = origUrl;
+    origBox.hidden = false;
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = fileInput.files[0];
+    if (!f) { setStatus('업로드할 이미지 파일을 선택해 주세요.', true); return; }
+    if (f.size > MAX_BYTES) { setStatus('파일이 너무 큽니다. 최대 {{ max_mb }}MB까지 업로드할 수 있습니다.', true); return; }
+
+    submitBtn.disabled = true;
+    setStatus('처리 중...');
+    try {
+      const body = new FormData();
+      body.append('file', f);
+      const res = await fetch('/upload', { method: 'POST', body });
+      if (!res.ok) {
+        let msg = `오류가 발생했습니다 (HTTP ${res.status}).`;
+        try { const j = await res.json(); if (j.error) msg = j.error; } catch (err) {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      if (resultUrl) URL.revokeObjectURL(resultUrl);
+      resultUrl = URL.createObjectURL(blob);
+      const stem = f.name.replace(/\.[^.]+$/, '') || 'image';
+      result.src = resultUrl;
+      download.href = resultUrl;
+      download.download = filenameFromDisposition(res.headers.get('Content-Disposition'), `${stem}_edges.png`);
+      resultBox.hidden = false;
+      setStatus('완료! 결과 이미지를 다운로드할 수 있습니다.');
+    } catch (err) {
+      setStatus(err.message || '요청에 실패했습니다.', true);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>
