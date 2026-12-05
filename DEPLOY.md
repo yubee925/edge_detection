@@ -11,22 +11,14 @@
 | `render.yaml` | Render Blueprint 설정 |
 | `.gitignore` | 캐시/가상환경 등 커밋 제외 목록 |
 
-## 1. GitHub에 올리기
+## 1. 저장소 준비
 
-1. GitHub에서 새 저장소를 만듭니다 (예: `sobel-edge-detection`). README 등은 추가하지 않고 빈 저장소로 생성합니다.
-2. 프로젝트 폴더에서 다음을 실행합니다 (경로에 공백이 있으니 따옴표 필수):
+Render는 GitHub 저장소를 연결해 배포합니다. 이 저장소를 fork하거나 clone해서 내 GitHub 저장소로 올립니다.
 
 ```bash
-cd "/Users/yubyeong-ug/Desktop/edge detection"
-git init
-git add app.py edge_detection.py templates requirements.txt .python-version render.yaml .gitignore README.md DEPLOY.md
-git commit -m "Sobel edge detection web service"
-git branch -M main
-git remote add origin https://github.com/<내-아이디>/sobel-edge-detection.git
-git push -u origin main
+git clone https://github.com/yubee925/edge_detection.git
+cd edge_detection
 ```
-
-> 테스트용 스크린샷(`스크린샷 ... .png`)은 배포에 필요 없으므로 위 명령에서는 제외했습니다. 전부 올리려면 `git add .` 을 사용하세요.
 
 ## 2-A. Blueprint(render.yaml)로 배포 (권장)
 
